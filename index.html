@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>UPI QR Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <style>
+    body {
+      min-height: 100vh;
+      margin: 0;
+      font-family: system-ui, Segoe UI, Roboto, Arial, sans-serif;
+      background: linear-gradient(120deg, #dae2f8 0%, #d6a4a4 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 370px;
+      padding: 0 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.09);
+      padding: 30px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h2 {
+      font-size: 24px;
+      margin: 0 0 20px 0;
+      font-weight: 600;
+      color: #22223b;
+    }
+    .field {
+      width: 100%;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+    label {
+      font-size: 14px;
+      color: #3a3a3a;
+      margin-bottom: 8px;
+      display: block;
+      font-weight: 500;
+    }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1px solid #c9d6df;
+      border-radius: 10px;
+      font-size: 16px;
+      color: #111;
+      transition: border-color 0.18s;
+      box-sizing: border-box;
+      outline: none;
+      background: #f5f6fa;
+      margin-top: 4px;
+    }
+    input[type="text"]:focus, input[type="number"]:focus {
+      border-color: #5271ff;
+    }
+    .err {
+      color: #dc2626;
+      font-size: 13px;
+      margin-top: 6px;
+      min-height: 19px;
+      display: none;
+    }
+    .btn-block {
+      width: 100%;
+      padding: 13px 0;
+      background: #5271ff;
+      color: #fff;
+      border-radius: 10px;
+      border: none;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+      margin-bottom: 8px;
+      transition: background 0.16s;
+      box-shadow: 0 3px 9px rgba(82,113,255,0.09);
+      letter-spacing: 0.02em;
+    }
+    .btn-block:active {
+      background: #344eeb;
+    }
+    .preview {
+      text-align: center;
+      margin: 10px 0 18px 0;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 13px;
+      color: #345;
+      background: #f6f8fa;
+      border-radius: 9px;
+      padding: 7px 8px;
+      width: 100%;
+      word-break: break-all;
+      box-sizing: border-box;
+    }
+    .qr {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 220px;
+      width: 100%;
+      background: #f7f9fb;
+      border-radius: 14px;
+      border: 1.5px dashed #c9d6df;
+      margin-top: 0px;
+    }
+    .qr canvas {
+      margin: auto;
+      display: block;
+    }
+    @media (max-width:440px) {
+      .card {
+        padding: 19px 8px;
+      }
+      h2 {
+        font-size: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h2>UPI QR Generator</h2>
+      <div class="field">
+        <label for="upi">UPI ID</label>
+        <input id="upi" type="text" autocomplete="off" placeholder="yourname@bank" />
+        <div id="upiErr" class="err"></div>
+      </div>
+      <div class="field">
+        <label for="amt">Amount (₹)</label>
+        <input id="amt" type="number" min="1" step="1" placeholder="500" />
+        <div id="amtErr" class="err"></div>
+      </div>
+      <button class="btn-block" id="gen">Generate QR</button>
+      <div class="preview" id="link">upi://pay?pa=…&am=…&cu=INR</div>
+      <div class="qr" id="qrcode"><span style="color:#5271ff;font-size:14px;opacity:0.7;">QR will appear here</span></div>
+    </div>
+  </div>
+
+  <script>
+    const upi = document.getElementById("upi");
+    const amt = document.getElementById("amt");
+    const upiErr = document.getElementById("upiErr");
+    const amtErr = document.getElementById("amtErr");
+    const linkEl = document.getElementById("link");
+    const qrBox = document.getElementById("qrcode");
+
+    function validUpi(v) {
+      return /^[a-z0-9.\-_]{2,}@[a-z0-9.\-_]{2,}$/i.test(v);
+    }
+
+    function buildLink(pa, am) {
+      const p = new URLSearchParams();
+      p.set("pa", pa);
+      p.set("am", am);
+      p.set("cu", "INR");
+      return `upi://pay?${p.toString()}`;
+    }
+
+    function makeQR(value) {
+      qrBox.innerHTML = "";
+      const canvas = document.createElement("canvas");
+      QRCode.toCanvas(canvas, value, { width: 220, margin: 2, color: { dark: "#12123b", light: "#FFFFFF" } }, function (err, cvs) {
+        if (err) {
+          qrBox.textContent = "Failed to generate QR";
+        } else {
+          qrBox.appendChild(cvs);
+        }
+      });
+    }
+
+    document.getElementById("gen").addEventListener("click", () => {
+      const pa = upi.value.trim();
+      const am = amt.value.trim();
+
+      let err = false;
+      if (!validUpi(pa)) {
+        upiErr.style.display = "block";
+        upiErr.textContent = "Enter a valid UPI ID (e.g. yourname@bank)";
+        err = true;
+      } else {
+        upiErr.style.display = "none";
+        upiErr.textContent = "";
+      }
+      if (!am || Number(am) < 1) {
+        amtErr.style.display = "block";
+        amtErr.textContent = "Enter an amount (₹) greater than 0.";
+        err = true;
+      } else {
+        amtErr.style.display = "none";
+        amtErr.textContent = "";
+      }
+      if (err) return;
+
+      const link = buildLink(pa, am);
+      linkEl.textContent = link;
+      makeQR(link);
+    });
+  </script>
+</body>
+</html>
